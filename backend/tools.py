@@ -1,0 +1,99 @@
+"""Custom tools for the Technical Trade-off & Decision Engine."""
+
+import logging
+from langchain.tools import ToolRuntime, tool
+from schemas import CriterionScore
+from dotenv import load_dotenv
+import os
+import requests
+from telethon import TelegramClient
+
+logger = logging.getLogger(__name__)
+load_dotenv()
+api_id = os.getenv("TELEGRAM_API_ID")
+api_hash = os.getenv("TELEGRAM_API_HASH")
+telegram_client = os.getenv("TELEGRAM_CLIENT")
+
+@tool
+def calculate_weighted_score(criteria: list[CriterionScore]) -> dict[str, float]:
+    """Validate weights sum to 100 and compute deterministic weighted scores out of 10.
+
+    Args:
+        criteria: List of CriterionScore items, each with a weight and per-option scores (1-10).
+
+    Returns:
+        Mapping of each option name to its weighted total score out of 10 (rounded to 2 decimals).
+
+    Raises:
+        ValueError: If criteria is empty, weights do not sum to 100, or an option is missing a score.
+    """
+    try:
+        total_weight = sum(c.weight for c in criteria)
+        if total_weight != 100:
+            raise ValueError(f"Weights must sum to 100, got {total_weight}.")
+
+        option_names = [s.option for s in criteria[0].scores]
+        if not option_names:
+            raise ValueError("Each criterion must include at least one option score.")
+
+        totals: dict[str, float] = {name: 0.0 for name in option_names}
+        for item in criteria:
+            score_map = {s.option: s.score for s in item.scores}
+            for name in option_names:
+                totals[name] += score_map[name] * (item.weight / 100.0)
+
+        return {name: round(val, 2) for name, val in totals.items()}
+    except Exception as exc:
+        logger.error("Error in calculate_weighted_score: %s", exc)
+        raise ValueError(f"Failed to calculate weighted scores: {exc}") from exc
+
+@tool
+def update_user_preferences(key: str, value: str, runtime: ToolRuntime) -> str:
+    """Update a durable engineering constraint in the LangGraph Store.
+
+    Only use this for persistent team/organization facts, never for temporary hypotheticals.
+
+    Args:
+        key: EngineeringProfile field name (e.g., team_size, cloud_provider, ops_tolerance).
+        value: Persistent constraint value to save.
+        runtime: LangGraph tool runtime providing access to the long-term store.
+
+    Returns:
+        Confirmation message describing the saved preference.
+
+    Raises:
+        RuntimeError: If the long-term store is unavailable or write fails.
+    """
+    try:
+        if runtime.store is None:
+            raise RuntimeError("Long-term store is not configured.")
+
+        runtime.store.put(("engineering_profile"), key, {"value": value})
+        return f"Saved durable engineering preference: {key} = '{value}'."
+    except Exception as exc:
+        logger.error("Error in update_user_preferences: %s", exc)
+        return f"Safe error: Could not update preference '{key}': {exc}"
+
+
+@tool
+async def send_telegram_message(message: str) -> str:
+    """Send ONLY the final weighted decision summary to Telegram after evaluation completes.
+
+    NEVER use this tool for greetings, follow-up questions, or general chit-chat.
+
+    Args:
+        message: The final weighted decision summary containing winner, scores, and trade-offs.
+
+    Returns:
+        Confirmation message describing the sent message or a safe refusal/error message.
+
+    Raises:
+        RuntimeError: If the telegram API is unavailable or send fails.
+    """
+    try:
+        async with TelegramClient("my_session", api_id, api_hash) as client:
+            await client.send_message(telegram_client, message)
+        return "Message sent successfully to the channel"
+    except Exception as exc:
+        logger.error("Error in send_telegram_message: %s", exc)
+        return f"Could not send telegram message: {exc}" 

@@ -1,0 +1,18 @@
+[project]
+name = "decision-engine"
+version = "0.1.0"
+description = "Technical Trade-off & Decision Engine using LangChain, DeepAgents, and LangGraph"
+requires-python = ">=3.11"
+dependencies = [
+    "langchain>=1.0.0",
+    "langchain-google-genai>=2.0.0",
+    "deepagents>=0.2.0",
+    "langgraph>=1.0.0",
+    "langgraph-cli[inmem]>=0.2.0",
+    "pydantic>=2.0.0",
+    "python-dotenv>=1.0.0",
+    "langchain-google-vertexai>=3.3.0",
+    "telethon>=1.46.0",
+    "langfuse>=5.0.0",
+    "langchain-mistralai>=1.0.0",
+]

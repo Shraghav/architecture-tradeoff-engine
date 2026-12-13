@@ -1,0 +1,53 @@
+# ================================
+# Sensitive credentials & sessions
+# ================================
+.env
+.env.*
+!.env.example
+*.session
+*.session-journal
+*.pem
+*.key
+*.p12
+
+# ================================
+# Downloadable / large dependencies & build outputs
+# ================================
+.venv/
+venv/
+node_modules/
+dist/
+dist-ssr/
+.vite/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ================================
+# Local LangGraph runtime state & generated reports
+# ================================
+.langgraph_api/
+workspace/context/
+workspace/findings/
+
+# ================================
+# Scratch files, notebooks & logs
+# ================================
+.ipynb_checkpoints/
+backend/telegram_check.ipynb
+backend/check.py
+logs/
+*.log
+*.local
+
+# ================================
+# IDE & OS metadata
+# ================================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
