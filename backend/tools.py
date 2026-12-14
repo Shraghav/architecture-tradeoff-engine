@@ -1,12 +1,12 @@
 """Custom tools for the Technical Trade-off & Decision Engine."""
 
 import logging
-from langchain.tools import ToolRuntime, tool
-from schemas import CriterionScore
-from dotenv import load_dotenv
 import os
-import requests
+from dotenv import load_dotenv
+from langchain.tools import ToolRuntime, tool
 from telethon import TelegramClient
+from telethon.sessions import StringSession
+from schemas import CriterionScore
 
 logger = logging.getLogger(__name__)
 load_dotenv()
@@ -91,9 +91,13 @@ async def send_telegram_message(message: str) -> str:
         RuntimeError: If the telegram API is unavailable or send fails.
     """
     try:
-        async with TelegramClient("my_session", api_id, api_hash) as client:
+        session_str = os.getenv("TELEGRAM_SESSION_STRING")
+        if not session_str:
+            return "Telegram skipped: generate TELEGRAM_SESSION_STRING using backend/telegram_session_check.ipynb."
+
+        async with TelegramClient(StringSession(session_str), api_id, api_hash) as client:
             await client.send_message(telegram_client, message)
         return "Message sent successfully to the channel"
     except Exception as exc:
         logger.error("Error in send_telegram_message: %s", exc)
-        return f"Could not send telegram message: {exc}" 
+        return f"Could not send telegram message: {exc}"

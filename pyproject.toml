@@ -15,4 +15,5 @@ dependencies = [
     "telethon>=1.46.0",
     "langfuse>=5.0.0",
     "langchain-mistralai>=1.0.0",
+    "langchain-openrouter>=0.3.0",
 ]

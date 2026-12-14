@@ -40,15 +40,18 @@ def build_decision_engine_graph():
     """
     try:
         llm = os.getenv("LLM_MODEL")
-        fall_back_llm_1=os.getenv("FALLBACK_LLM_MODEL_1")
-        fall_back_llm_2=os.getenv("FALLBACK_LLM_MODEL_2")
-        
+        fallback_middleware = ModelFallbackMiddleware(
+            os.getenv("FALLBACK_LLM_MODEL_1"),
+            os.getenv("FALLBACK_LLM_MODEL_2"),
+        )
+
         subagents = [
             {
                 "name": "advocate",
                 "description": "Builds the strongest technical case for every candidate option in /context/decision_brief.md.",
                 "system_prompt": ADVOCATE_PROMPT,
                 "model": llm,
+                "middleware": [fallback_middleware],
                 "interrupt_on": {"write_file": False},
             },
             {
@@ -56,6 +59,7 @@ def build_decision_engine_graph():
                 "description": "Identifies failure modes, hidden operational costs, and edge cases for every option in /context/decision_brief.md.",
                 "system_prompt": SKEPTIC_PROMPT,
                 "model": llm,
+                "middleware": [fallback_middleware],
                 "interrupt_on": {"write_file": False},
             },
         ]
@@ -80,10 +84,7 @@ def build_decision_engine_graph():
             middleware=[
                 verify_tradeoffs_gate,
                 SummarizationMiddleware(model=llm),
-                ModelFallbackMiddleware(
-                fall_back_llm_1,
-                fall_back_llm_2
-                )  
+                fallback_middleware,
             ],
             interrupt_on=HITL_INTERRUPT_ON,
             response_format=DecisionMatrix,
