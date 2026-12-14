@@ -22,11 +22,11 @@ load_dotenv(override=True)
 from langfuse.langchain import CallbackHandler
 
 
-def build_decision_engine_graph(checkpointer=None):
+def build_decision_engine_graph():
     """Build and compile the Deep Agent orchestrator with isolated subagents and middleware.
 
     Args:
-        checkpointer: Optional LangGraph checkpointer (e.g. AsyncPostgresSaver).
+        None.
 
     Returns:
         Compiled LangGraph runnable for the Technical Trade-off & Decision Engine.
@@ -75,7 +75,6 @@ def build_decision_engine_graph(checkpointer=None):
             ],
             interrupt_on=HITL_INTERRUPT_ON,
             response_format=DecisionMatrix,
-            checkpointer=checkpointer,
         )
 
         return compiled_graph.with_config(
