@@ -16,4 +16,7 @@ dependencies = [
     "langfuse>=5.0.0",
     "langchain-mistralai>=1.0.0",
     "langchain-openrouter>=0.3.0",
+    "fastapi>=0.168.0",
+    "langgraph-checkpoint-postgres>=3.3.0",
+    "psycopg[binary,pool]>=3.3.10",
 ]

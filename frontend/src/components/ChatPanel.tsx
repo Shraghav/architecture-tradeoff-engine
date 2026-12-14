@@ -9,10 +9,11 @@ import {
   SendIcon,
   SparklesIcon,
   TableIcon,
+  UploadIcon,
   XIcon,
   PencilSparklesIcon
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Conversation,
   ConversationContent,
@@ -47,10 +48,28 @@ export function ChatPanel({
   const [input, setInput] = useState("");
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   const [showPrePrompts, setShowPrePrompts] = useState(false);
+  const [profileName, setProfileName] = useState("");
+  const [profileText, setProfileText] = useState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const activity = getAgentStatus(stream);
   const isClosed = activity.tone === "done";
   const isStopped = activity.tone === "stopped";
+
+  /**
+   * Read an uploaded .txt company profile file into state.
+   */
+  async function handleProfileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    try {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      setProfileName(file.name);
+      setProfileText((await file.text()).trim());
+      e.target.value = "";
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Failed to read profile text file.");
+    }
+  }
 
   /**
    * Handle prompt queueing, 2nd-step confirmation, cancellation, or stopping the active run.
@@ -91,8 +110,12 @@ export function ChatPanel({
         onThreadCreated(targetThreadId);
       }
 
+      const content = profileText
+        ? `Company Profile:\n${profileText}\n\nQuestion:\n${textToSend}`
+        : textToSend;
+
       await stream.submit(
-        { messages: [{ role: "user", content: textToSend }] },
+        { messages: [{ role: "user", content }] },
         { threadId: targetThreadId, metadata: { app: "decision_engine_ui" } }
       );
     } catch (err) {
@@ -330,7 +353,38 @@ export function ChatPanel({
               placeholder="Ask a technical trade-off question (2+ options)..."
             />
             <PromptInputFooter>
-              <span className="text-xs text-muted-foreground">Uses your Company Profile automatically</span>
+              <div className="flex items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".txt,text/plain"
+                  className="hidden"
+                  onChange={(e) => void handleProfileUpload(e)}
+                />
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  className="cursor-pointer"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <UploadIcon className="mr-1 size-3" />
+                  {profileName || "Upload Profile (.txt)"}
+                </Button>
+                {profileName && (
+                  <button
+                    type="button"
+                    aria-label="Remove profile file"
+                    className="cursor-pointer text-muted-foreground hover:text-foreground"
+                    onClick={() => {
+                      setProfileName("");
+                      setProfileText("");
+                    }}
+                  >
+                    <XIcon className="size-3.5" />
+                  </button>
+                )}
+              </div>
               <PromptInputSubmit
                 className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90"
                 status={stream.isLoading ? "streaming" : "ready"}

@@ -15,22 +15,30 @@ api_hash = os.getenv("TELEGRAM_API_HASH")
 telegram_client = os.getenv("TELEGRAM_CLIENT")
 
 @tool
-def calculate_weighted_score(criteria: list[CriterionScore]) -> dict[str, float]:
+def calculate_weighted_score(criteria: list[CriterionScore]) -> dict[str, float | str]:
     """Validate weights sum to 100 and compute deterministic weighted scores out of 10.
 
     Args:
         criteria: List of CriterionScore items, each with a weight and per-option scores (1-10).
 
     Returns:
-        Mapping of each option name to its weighted total score out of 10 (rounded to 2 decimals).
+        Mapping of each option name to its weighted total score out of 10 (rounded to 2 decimals),
+        or an error dict telling the model how to self-correct if weights do not sum to 100.
 
     Raises:
-        ValueError: If criteria is empty, weights do not sum to 100, or an option is missing a score.
+        ValueError: If criteria is empty or an option is missing a score.
     """
     try:
         total_weight = sum(c.weight for c in criteria)
         if total_weight != 100:
-            raise ValueError(f"Weights must sum to 100, got {total_weight}.")
+            breakdown = [(c.criterion, c.weight) for c in criteria]
+            return {
+                "error": (
+                    f"Weights must sum to 100, got {total_weight} from {breakdown}. "
+                    "Call read_file on /context/decision_brief.md and retry calculate_weighted_score "
+                    "with ONLY the exact approved criteria and weights."
+                )
+            }
 
         option_names = [s.option for s in criteria[0].scores]
         if not option_names:

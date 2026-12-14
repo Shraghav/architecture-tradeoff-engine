@@ -1,10 +1,9 @@
 """Agent definitions: advocate/skeptic subagents and create_deep_agent orchestrator."""
 
 import logging
-from pathlib import Path
 from dotenv import load_dotenv
 from deepagents import create_deep_agent
-from deepagents.backends import CompositeBackend, FilesystemBackend, StateBackend
+from deepagents.backends import StateBackend
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_mistralai import ChatMistralAI
 import os
@@ -22,15 +21,12 @@ logger = logging.getLogger(__name__)
 load_dotenv(override=True)
 from langfuse.langchain import CallbackHandler
 
-WORKSPACE_DIR = Path(__file__).resolve().parent.parent / "workspace"
-WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
 
-
-def build_decision_engine_graph():
+def build_decision_engine_graph(checkpointer=None):
     """Build and compile the Deep Agent orchestrator with isolated subagents and middleware.
 
     Args:
-        None.
+        checkpointer: Optional LangGraph checkpointer (e.g. AsyncPostgresSaver).
 
     Returns:
         Compiled LangGraph runnable for the Technical Trade-off & Decision Engine.
@@ -64,20 +60,11 @@ def build_decision_engine_graph():
             },
         ]
 
-        backend = CompositeBackend(
-            default=StateBackend(),
-            routes={
-                "/profile/": FilesystemBackend(
-                    root_dir=WORKSPACE_DIR, virtual_mode=True
-                ),
-            },
-        )
-
         langfuse_handler = CallbackHandler()
 
         compiled_graph = create_deep_agent(
             model=llm,
-            backend=backend,
+            backend=StateBackend(),
             tools=[calculate_weighted_score, update_user_preferences, send_telegram_message],
             system_prompt=ORCHESTRATOR_PROMPT,
             subagents=subagents,
@@ -88,6 +75,7 @@ def build_decision_engine_graph():
             ],
             interrupt_on=HITL_INTERRUPT_ON,
             response_format=DecisionMatrix,
+            checkpointer=checkpointer,
         )
 
         return compiled_graph.with_config(
