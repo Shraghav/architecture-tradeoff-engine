@@ -1,59 +1,34 @@
 # Technical Trade-off & Decision Engine
 
-A multi-agent architecture evaluation system built with **LangChain**, **DeepAgents** (`create_deep_agent`), and **LangGraph**. Given any comparison query across 2 or more technologies, it adapts evaluation criteria to your company's engineering stack, pauses for Human-in-the-Loop (HITL) weight approval, runs isolated **Advocate** and **Skeptic** agents in parallel, calculates deterministic weighted scores, outputs a structured decision matrix, and sends the final summary via Telegram.
+A multi-agent architecture evaluation workbench built with **LangChain**, **DeepAgents** (`create_deep_agent`), and **LangGraph**. Given any comparison query across 2 or more technologies alongside company profile, it proposes weighted criteria, pauses for Human-in-the-Loop (HITL) approval for criteria & weights, runs isolated **Advocate** and **Skeptic** subagents in parallel, calculates weighted scores, outputs a structured `DecisionMatrix`, and delivers the final summary via Telegram.
 
 ---
 
-## Project Scope
+## High-Level Flow
 
-- **N-Option Evaluation**: Compares 2, 3, or more frameworks, cloud services, databases, or architectures in one workflow.
-- **Company Profile Grounding**: Extracts team size, cloud provider, ops tolerance, primary stack, budget sensitivity, and compliance requirements from your company profile and overrides defaults when the prompt specifies new constraints.
-- **Chit-Chat Guardrail**: Blocks casual or non-technical messages before invoking tools or subagents.
-- **Human-in-the-Loop (HITL) Control**: Pauses right after drafting evaluation criteria and weights so you can approve, edit names/weights (summing to 100%), or reject and stop the run.
-- **Parallel Isolated Subagents**: Evaluates technical strengths (`advocate`) and failure modes/hidden costs (`skeptic`) concurrently without sharing outputs between workers.
-- **Deterministic Math & Quality Gate**: Computes final weighted scores out of 10 via code rather than LLM math and validates that every option has concrete trade-offs before completion.
-- **Reports, Alerts & Tracing**: Produces structured decision matrices and Markdown reports, sends only the final weighted summary to Telegram, and traces runs in Langfuse.
+1. **Context & Guardrails**: User uploads a company profile `.txt` file in the UI and submits a trade-off question.
+2. **HITL Criteria Approval**: The orchestrator drafts weighted criteria (100% total) into `/context/decision_brief.md` and pauses so the user can approve, edit names/weights, or reject.
+3. **Parallel Subagents**: `advocate` (strengths) and `skeptic` (risks/hidden costs) run concurrently in isolated contexts against the approved brief.
+4. **Scoring & Quality Gate**: Deterministic scoring (`calculate_weighted_score`) computes totals out of 10, an `@after_model` gate verifies trade-offs for every option, and `ModelFallbackMiddleware` handles rate limits across both orchestrator and subagents.
+5. **Outputs & Alerts**: The UI unlocks the **Decision Matrix** (CSV/JSON export) and **Agent Reports** (`.md` export), while `send_telegram_message` sends the final summary via `StringSession`.
 
 ---
 
 ## Tech Stack
 
-### Backend
-- **Orchestration & Agents**: Python `>=3.11`, `langchain`, `deepagents` (`create_deep_agent`), `langgraph`, `langgraph-cli`
-- **Models & Fallbacks**: `langchain-google-genai` (`gemini-3.1-flash-lite`), `langchain-mistralai`, OpenRouter fallback via `ModelFallbackMiddleware`
-- **Validation & Persistence**: `pydantic` v2, LangGraph `CompositeBackend` (`StateBackend` + `FilesystemBackend`)
-- **Integrations & Observability**: `langfuse` (LLM & tool tracing), `telethon` (Telegram alerts), `python-dotenv`, `uv`
-
-### Frontend
-- **UI & Streaming**: React 19, TypeScript, Vite, Tailwind CSS v4, `@langchain/react` (`useStream`), AI Elements, shadcn/ui
-- **Screens**: Chat Window, Decision Matrix, Agent Reports, and History
+- **Backend**: Python `3.11`, `langchain`, `deepagents`, `langgraph`, `langgraph-cli[inmem]`, `pydantic`, `langfuse`, `telethon`, `python-dotenv`
+- **Models company usage**: `langchain-google-genai`, `langchain-openrouter`
+- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, `@langchain/react` (`useStream`), AI Elements, shadcn/ui
+- **State & Storage**: `StateBackend` + LangGraph API persistence (`.langgraph_api/core.sqlite`)
 
 ---
 
-### Key Architectural Layers
-1. **Orchestrator Agent**: Drives the end-to-end pipeline—context merging, criteria drafting, parallel subagent delegation, tool execution, and final structured `DecisionMatrix` output.
-2. **Storage & Context Routing (`CompositeBackend`)**:
-   - **Per-Thread State (`StateBackend`)**: Isolates generated decision briefs and agent reports per conversation thread so sessions never overwrite each other.
-   - **Workspace Mount (`FilesystemBackend`)**: Exposes the company engineering profile (`company_profile.txt`) at runtime for context-aware recommendations.
-3. **Middleware Pipeline**:
-   - **Selective HITL Interrupt**: Pauses only when writing the initial decision brief, never on final agent reports.
-   - **Quality Gate (`after_model`)**: Verifies every evaluated option includes concrete trade-offs before finishing.
-   - **Resilience & Context Management**: Combines automatic conversation summarization with model fallback handling.
-4. **Telemetry & External Dispatch**: Captures execution traces in Langfuse and guards Telegram notifications so only finalized weighted summaries are sent.
+## Running & Deployment
 
----
+### Local Development
+- **Backend** (`decision-engine/backend`): `..\.venv\Scripts\langgraph.exe dev --port 2024`
+- **Frontend** (`decision-engine/frontend`): `npm install && npm run dev`
 
-## Running Locally
-
-1. **Configure Environment**: Copy `.env.example` to `.env` in `decision-engine/` and set your LLM, Langfuse, and Telegram keys.
-2. **Start Backend** (port `2024`):
-   ```powershell
-   cd decision-engine\backend
-   ..\.venv\Scripts\langgraph.exe dev --port 2024
-   ```
-3. **Start Frontend**:
-   ```powershell
-   cd decision-engine\frontend
-   npm install
-   npm run dev
-   ```
+### Cloud Deployment (Render + Cloudflare Pages)
+- **Backend (Render Web Service)**: Build `pip install .`, Start `cd backend && langgraph dev --host 0.0.0.0 --port $PORT --no-browser`, add env vars from `.env.example` (including `TELEGRAM_SESSION_STRING` generated via `backend/telegram_session_check.ipynb`).
+- **Frontend (Cloudflare Pages)**: Root `frontend`, Build `npm run build`, Output `dist`, set `VITE_LANGGRAPH_API_URL` to your Render URL.

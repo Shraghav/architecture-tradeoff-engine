@@ -2,10 +2,9 @@ import type { ToolPart } from "@/components/ai-elements/tool";
 import type { ReportTab } from "@/interfaces/ReportTab";
 
 export const PRE_PROMPTS: string[] = [
-  "Compare CrewAI, LangChain, and n8n for internal developer-assist agents with minimal cost.",
-  "Compare Cloud Run, GKE Autopilot, and Compute Engine for our FastAPI + Next.js platform.",
-  "Compare Cloud SQL (PostgreSQL), Firestore, and CockroachDB for multi-tenant SaaS data.",
-  "Compare Gemini, Claude Sonnet, and DeepSeek for real-time developer code-assist workflows.",
+  "Next.js vs Remix vs Astro vs a plain SPA for our customer dashboard and marketing site. SEO matters somewhat, but developer velocity matters more.",
+  "We want to add a customer-support chatbot. Should we use a hosted LLM API, fine-tune an open-weight model, or go with a managed RAG platform? Mainly worried about data privacy and ongoing cost.",
+  "Thinking about PostgreSQL vs DynamoDB/Firestore-style NoSQL vs CockroachDB for our primary transactional store. We expect to scale 10x in two years."
 ];
 
 export const TONE_CLASSES: Record<string, string> = {

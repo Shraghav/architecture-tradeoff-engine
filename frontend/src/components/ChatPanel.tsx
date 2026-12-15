@@ -53,7 +53,7 @@ export function ChatPanel({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const activity = getAgentStatus(stream);
-  const isClosed = activity.tone === "done";
+  const isClosed = activity.tone === "done" || activity.tone === "error";
   const isStopped = activity.tone === "stopped";
 
   /**
@@ -111,7 +111,7 @@ export function ChatPanel({
       }
 
       const content = profileText
-        ? `Company Profile:\n${profileText}\n\nQuestion:\n${textToSend}`
+        ? `Company Profile (${profileName}):\n${profileText}\n\nQuestion:\n${textToSend}`
         : textToSend;
 
       await stream.submit(
@@ -180,10 +180,17 @@ export function ChatPanel({
             stream.messages.map((msg, index) => {
               if (HumanMessage.isInstance(msg)) {
                 const { text } = parseMessage(msg);
+                const match = text.match(/^Company Profile \(([^)]+)\):\n[\s\S]*?\n\nQuestion:\n([\s\S]*)$/);
                 return (
                   <Message key={msg.id ?? `human-${index}`} from="user">
                     <MessageContent className="bg-primary text-primary-foreground group-[.is-user]:bg-primary group-[.is-user]:text-primary-foreground">
-                      <p className="whitespace-pre-wrap">{text}</p>
+                      {match && (
+                        <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-md bg-primary-foreground/15 px-2 py-1 text-xs font-medium">
+                          <FileTextIcon className="size-3.5 shrink-0" />
+                          <span>{match[1]}</span>
+                        </div>
+                      )}
+                      <p className="whitespace-pre-wrap">{match ? match[2] : text}</p>
                     </MessageContent>
                   </Message>
                 );
@@ -301,7 +308,7 @@ export function ChatPanel({
             <div className="flex items-center gap-2 text-foreground">
               <LockIcon className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
               <span>
-                This decision session is complete and closed. Download your reports from the tabs above or start a new chat.
+                This session is closed. Download your reports from the tabs above (if completed) or start a new chat.
               </span>
             </div>
             <Button

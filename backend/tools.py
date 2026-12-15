@@ -46,9 +46,18 @@ def calculate_weighted_score(criteria: list[CriterionScore]) -> dict[str, float 
 
         totals: dict[str, float] = {name: 0.0 for name in option_names}
         for item in criteria:
-            score_map = {s.option: s.score for s in item.scores}
+            score_map = {s.option.strip().lower(): s.score for s in item.scores}
+            missing = [name for name in option_names if name.strip().lower() not in score_map]
+            if missing:
+                return {
+                    "error": (
+                        f"Criterion '{item.criterion}' is missing scores for {missing}. "
+                        f"Every criterion must use the exact same option names: {option_names}. "
+                        "Retry calculate_weighted_score with all options scored."
+                    )
+                }
             for name in option_names:
-                totals[name] += score_map[name] * (item.weight / 100.0)
+                totals[name] += score_map[name.strip().lower()] * (item.weight / 100.0)
 
         return {name: round(val, 2) for name, val in totals.items()}
     except Exception as exc:
